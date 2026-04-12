@@ -21,8 +21,7 @@ import { EquipmentSection } from '../components/layout/EquipmentSection';
 import { FeaturesSection } from '../components/layout/FeaturesSection';
 import { SpellSection } from '../components/layout/SpellSection';
 import { CharacterPortraitSection } from '../components/layout/CharacterPortraitSection';
-
-import { generateCharacterImage } from '../services/imageService';
+import { buildPortraitPrompt } from '../services/imageService';
 
 export default function App() {
   const {
@@ -36,6 +35,7 @@ export default function App() {
     updateSlots,
   } = useCharacter();
 
+  const [portraitPrompt, setPortraitPrompt] = useState('');
   const [showAutoFillPrompt, setShowAutoFillPrompt] = useState(false);
   const [pendingClass, setPendingClass] = useState('');
   const [showClassSkillChoice, setShowClassSkillChoice] = useState(false);
@@ -54,8 +54,6 @@ export default function App() {
   const [backgroundConflictingSkills, setBackgroundConflictingSkills] = useState<string[]>([]);
   const [backgroundNonConflictingSkills, setBackgroundNonConflictingSkills] = useState<string[]>([]);
   const [selectedBackgroundReplacementSkills, setSelectedBackgroundReplacementSkills] = useState<string[]>([]);
-
-  const [portraitPrompt, setPortraitPrompt] = useState<string | undefined>();
 
   const proficiencyBonus = getProficiencyBonus(character.level);
 
@@ -300,15 +298,33 @@ export default function App() {
     setSelectedBackgroundReplacementSkills([]);
   };
 
+  const isCharacterSheetReady = () => {
+  return (
+    character.race.trim() !== '' &&
+    character.class.trim() !== '' 
+    
+  );
+};
   const handleGeneratePortrait = async () => {
-    try {
-      const prompt = await generateCharacterImage(character);
-      setPortraitPrompt(prompt);
-    } catch (error) {
-      alert(`Failed to generate prompt: ${(error as Error).message}`);
-    }
-  };
+  if (!isCharacterSheetReady()) {
+    alert('Please select a race and class before generating a portrait prompt.');
+    return;
+  }
 
+  const generatedPrompt = buildPortraitPrompt(character);
+  const finalPrompt = portraitPrompt.trim() === '' ? generatedPrompt : portraitPrompt;
+
+  if (portraitPrompt.trim() === '') {
+    setPortraitPrompt(generatedPrompt);
+  }
+
+  try {
+    await navigator.clipboard.writeText(finalPrompt);
+  } catch {}
+
+  alert(`Portrait prompt copied to clipboard:\n\n${finalPrompt}`);
+};
+  
   const initiative = getModifier(character.abilityScores.dexterity);
   const initiativeString = initiative >= 0 ? `+${initiative}` : `${initiative}`;
 
@@ -435,6 +451,8 @@ export default function App() {
                 character={character}
                 onUpdateCantrip={updateCantrip}
                 onUpdateSpell={updateSpell}
+                onTogglePrepared={togglePrepared}
+                onUpdateSlots={updateSlots}
               />
             </div>
 
@@ -443,6 +461,7 @@ export default function App() {
               <CharacterPortraitSection
                 onGeneratePortrait={handleGeneratePortrait}
                 portraitPrompt={portraitPrompt}
+                onPortraitPromptChange={setPortraitPrompt}  
               />
             </div>
 
